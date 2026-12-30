@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<!-- Table des signaux de la cible tirée de granboard-app
+MIT License - Copyright (c) 2025 bastiennoel93
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. -->
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14211d"><title>Mes fléchettes</title>
+<style>
+:root{--bg:#14211d;--card:#20332d;--ink:#f6f1e4;--dim:#a9bdb4;--hot:#ffb52e;--red:#d8432f;--green:#2f8f5b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:14px 16px 32px;display:grid;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:20px;margin:0}
+button,select{font:inherit;font-weight:600;min-height:48px;border:0;border-radius:10px;padding:0 16px;background:var(--card);color:var(--ink)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--hot)}
+.main{background:var(--hot);color:#241800}
+button:disabled{opacity:.45}
+#etat{margin:0;color:var(--dim)}
+#etat.bad{color:#ffa394}
+#joueurs{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+.j{background:var(--card);border-radius:10px;padding:8px 12px;color:var(--dim)}
+.j b{display:block;font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}
+.j.on{background:var(--ink);color:#14211d}
+#msg{font-size:26px;font-weight:800;text-align:center;min-height:38px}
+#tour{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#tour span{background:var(--card);border-radius:10px;height:48px;display:grid;place-items:center;font-size:20px;font-weight:700}
+svg{width:100%;display:block;touch-action:manipulation}
+svg [data-s]{cursor:pointer}
+.hit{fill:var(--hot)!important}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.row button,.row select{width:100%;padding:0 8px}
+details{color:var(--dim);font-size:14px}pre{white-space:pre-wrap;user-select:text}
+</style></head><body><main>
+<header><h1>Mes fléchettes</h1><button id="co" class="main">Connecter</button></header>
+<p id="etat" role="status">Allume la cible, puis touche Connecter. Tu peux aussi toucher la cible à l'écran.</p>
+<div id="joueurs"></div>
+<div id="msg" aria-live="polite"></div>
+<div id="tour"></div>
+<svg id="cible" viewBox="-115 -115 230 230" role="img" aria-label="Cible de fléchettes"></svg>
+<div class="row"><button id="annuler">Annuler</button><button id="rate">Raté</button><button id="suivant" class="main">Suivant</button></div>
+<div class="row"><select id="mode" aria-label="Jeu"><option value="0">Libre</option><option value="301">301</option><option value="501">501</option></select>
+<select id="nb" aria-label="Nombre de joueurs"><option value="1">1 joueur</option><option value="2">2 joueurs</option><option value="3">3 joueurs</option><option value="4">4 joueurs</option></select>
+<button id="neuf">Rejouer</button></div>
+<details><summary>Signaux reçus (pour dépanner)</summary><pre id="log">Aucun signal pour l'instant.</pre></details>
+</main><script>
+const UUID='442f1570-8a00-9a28-cbe1-e1d4212d53eb',MAP={"2.3":"I1","2.4":"T1","2.5":"S1","2.6":"D1","9.1":"I2","9.0":"T2","9.2":"S2","8.2":"D2","7.1":"I3","7.0":"T3","7.2":"S3","8.4":"D3","0.1":"I4","0.3":"T4","0.5":"S4","0.6":"D4","5.1":"I5","5.2":"T5","5.4":"S5","4.6":"D5","1.0":"I6","1.1":"T6","1.3":"S6","4.4":"D6","11.1":"I7","11.2":"T7","11.4":"S7","8.6":"D7","6.2":"I8","6.4":"T8","6.5":"S8","6.6":"D8","9.3":"I9","9.4":"T9","9.5":"S9","9.6":"D9","2.0":"I10","2.1":"T10","2.2":"S10","4.3":"D10","7.3":"I11","7.4":"T11","7.5":"S11","7.6":"D11","5.0":"I12","5.3":"T12","5.5":"S12","5.6":"D12","0.0":"I13","0.2":"T13","0.4":"S13","4.5":"D13","10.3":"I14","10.4":"T14","10.5":"S14","10.6":"D14","3.0":"I15","3.1":"T15","3.2":"S15","4.2":"D15","11.0":"I16","11.3":"T16","11.5":"S16","11.6":"D16","10.1":"I17","10.0":"T17","10.2":"S17","8.3":"D17","1.2":"I18","1.4":"T18","1.5":"S18","1.6":"D18","6.1":"I19","6.0":"T19","6.3":"S19","8.5":"D19","3.3":"I20","3.4":"T20","3.5":"S20","3.6":"D20","8.0":"S25","4.0":"D25"};
+const $=i=>document.getElementById(i),ORD=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+// ---- cible dessinée
+const pt=(r,a)=>[r*Math.sin(a),-r*Math.cos(a)].map(x=>x.toFixed(2)).join(' ');
+let h='<circle r="114" fill="#0b1210"/>';
+ORD.forEach((n,i)=>{const a=(i-.5)*Math.PI/10,b=a+Math.PI/10,o=i%2;
+ [['I',9,48,0],['T',48,58,1],['S',58,84,0],['D',84,95,1]].forEach(([k,r,R,c])=>{
+  const f=c?(o?'#2f8f5b':'#d8432f'):(o?'#f0e6cd':'#1c1c1c');
+  h+=`<path data-s="${k+n}" fill="${f}" stroke="#8b958f" stroke-width=".5" d="M${pt(r,a)}L${pt(R,a)}A${R} ${R} 0 0 1 ${pt(R,b)}L${pt(r,b)}A${r} ${r} 0 0 0 ${pt(r,a)}Z"/>`});
+ const [x,y]=pt(104,i*Math.PI/10).split(' ');
+ h+=`<text x="${x}" y="${y}" fill="#f6f1e4" font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="central">${n}</text>`});
+$('cible').innerHTML=h+'<circle data-s="S25" r="9" fill="#2f8f5b" stroke="#8b958f" stroke-width=".5"/><circle data-s="D25" r="4.5" fill="#d8432f"/>';
+// ---- jeu
+let g,hist=[];
+const val=s=>s=='X'?0:+s.slice(1)*({D:2,T:3}[s[0]]||1);
+const nom=s=>s=='X'?'Raté':s=='D25'?'Bull 50':s=='S25'?'Bull 25':({D:'Double ',T:'Triple '}[s[0]]||'')+s.slice(1);
+function neuf(){hist=[];const m=+$('mode').value;g={m,sc:Array(+$('nb').value).fill(m),p:0,t:[],deb:m,fin:false,bust:false,msg:'À toi de lancer'};dessine()}
+function lancer(s){
+ if(g.fin)return;
+ if(g.bust||g.t.length>=3){g.msg='Retire tes fléchettes, puis Suivant';return dessine()}
+ hist.push(JSON.stringify(g));g.t.push(s);const v=val(s);
+ if(g.m){const r=g.sc[g.p]-v;
+  if(r<0){g.sc[g.p]=g.deb;g.bust=true;g.msg='Trop ! Tour annulé'}
+  else{g.sc[g.p]=r;g.msg=nom(s);if(!r){g.fin=true;g.msg='Joueur '+(g.p+1)+' gagne !'}}
+ }else{g.sc[g.p]+=v;g.msg=nom(s)}
+ son(s=='X'?140:300+v*10);if(navigator.vibrate)navigator.vibrate(s[0]=='T'||s[0]=='D'?[40,40,80]:30);
+ document.querySelectorAll('.hit').forEach(e=>e.classList.remove('hit'));
+ const e=document.querySelector(`[data-s="${s}"]`);if(e){e.classList.add('hit');setTimeout(()=>e.classList.remove('hit'),1200)}
+ dessine()}
+function suivant(){if(g.fin)return;hist.push(JSON.stringify(g));g.p=(g.p+1)%g.sc.length;g.t=[];g.bust=false;g.deb=g.sc[g.p];g.msg=g.sc.length>1?'Au joueur '+(g.p+1):'À toi de lancer';dessine()}
+function dessine(){
+ $('joueurs').innerHTML=g.sc.map((s,i)=>`<div class="j ${i==g.p?'on':''}">Joueur ${i+1}<b>${s}</b></div>`).join('');
+ $('msg').textContent=g.msg;$('tour').innerHTML=[0,1,2].map(i=>`<span>${g.t[i]?nom(g.t[i]):'–'}</span>`).join('');
+ $('annuler').disabled=!hist.length}
+let ac;function son(f){try{ac=ac||new AudioContext();const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=f;v.gain.setValueAtTime(.2,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+.25)}catch(e){}}
+$('cible').onclick=e=>{const s=e.target.dataset.s;if(s)lancer(s)};
+$('rate').onclick=()=>lancer('X');$('suivant').onclick=suivant;$('neuf').onclick=neuf;$('mode').onchange=neuf;$('nb').onchange=neuf;
+$('annuler').onclick=()=>{if(hist.length){g=JSON.parse(hist.pop());dessine()}};
+// ---- bluetooth
+let dev,t0=0,logs=[];
+const etat=(t,bad)=>{$('etat').textContent=t;$('etat').className=bad?'bad':''};
+function note(t){logs.unshift(new Date().toLocaleTimeString('fr')+'  '+t);logs.length=Math.min(logs.length,40);$('log').textContent=logs.join('\n')}
+function recu(e){const d=e.target.value,b=new Uint8Array(d.buffer,d.byteOffset,d.byteLength),txt=String.fromCharCode(...b);
+ for(const c of txt.split('@').filter(Boolean)){const s=MAP[c];
+  note(JSON.stringify(c)+' → '+(s?nom(s):c=='BTN'?'bouton de la cible':'inconnu'));
+  if(Date.now()-t0<2000)continue; // la cible envoie parfois un faux signal au démarrage
+  if(s)lancer(s);else if(c=='BTN')suivant()}}
+async function veille(){try{await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dev&&dev.gatt.connected)veille()});
+function perdu(){etat('Connexion perdue. Touche Connecter.',1);$('co').textContent='Connecter';$('co').disabled=false}
+async function ouvrir(){
+ etat('Connexion en cours…');const srv=await dev.gatt.connect(),se=await srv.getPrimaryService(UUID),cs=await se.getCharacteristics();
+ const n=cs.find(c=>c.properties.notify);if(!n)throw Error('signal des lancers introuvable');
+ n.addEventListener('characteristicvaluechanged',recu);t0=Date.now();await n.startNotifications();
+ etat('Connecté. Lance une fléchette !');$('co').textContent='Connecté';veille()}
+$('co').onclick=async()=>{
+ if(!navigator.bluetooth)return etat('Bluetooth indisponible ici. Ouvre la page dans Chrome, avec une adresse en https.',1);
+ $('co').disabled=true;
+ try{const d=await navigator.bluetooth.requestDevice({filters:[{services:[UUID]}]});
+  if(d!==dev){dev=d;dev.addEventListener('gattserverdisconnected',perdu)}
+  await ouvrir()}
+ catch(e){$('co').disabled=false;note('Erreur : '+e.name+' '+e.message);
+  etat(e.name=='NotFoundError'?"Aucune cible choisie. Vérifie qu'elle est allumée et que l'appli officielle est fermée.":'Échec de la connexion. Réessaie. ('+e.message+')',1)}};
+neuf();
+</script></body></html>
